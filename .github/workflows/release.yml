@@ -1,9 +1,13 @@
-# Maakt automatisch een GitHub-release zodra er een versietag (bijv. v0.6.0) wordt gepusht.
+# Maakt automatisch een GitHub-release voor de versie in .claude-plugin/plugin.json.
+# Start vanzelf als die versie op main verandert, of handmatig via Actions → Release → Run workflow.
+# Bestaat de release voor die versie al, dan gebeurt er niets.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['.claude-plugin/plugin.json']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,21 +15,35 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Zips bouwen
+      - name: Versie bepalen
+        id: v
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          zip -r "legalsense-plugin-$VERSION.zip" README.md .claude-plugin azure instellen server
+          VERSION="$(jq -r .version .claude-plugin/plugin.json)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION bestaat al."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Zips bouwen
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          zip -r "legalsense-plugin-${{ steps.v.outputs.version }}.zip" README.md .claude-plugin azure instellen server
           (cd instellen && zip ../LegalSense-instellen.zip LegalSense-instellen.cmd LegalSense-instellen.ps1)
 
       - name: Release aanmaken
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: steps.v.outputs.exists == 'false'
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" \
+          VERSION="${{ steps.v.outputs.version }}"
+          gh release create "v$VERSION" \
             "legalsense-plugin-$VERSION.zip" LegalSense-instellen.zip \
+            --target "$GITHUB_SHA" \
             --title "LegalSense MCP $VERSION" \
             --notes "Upload \`legalsense-plugin-$VERSION.zip\` in Claude via Plugins → Add → Upload plugin (niet uitpakken). Draai eerst eenmalig \`LegalSense-instellen.cmd\` uit \`LegalSense-instellen.zip\`. Zie de README voor de volledige installatie."
