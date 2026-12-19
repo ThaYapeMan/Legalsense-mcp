@@ -1,0 +1,18 @@
+# Instellingen, geheimen en cache horen nooit in de repository
+.legalsense/
+config.json
+.env
+.env.*
+
+# Exports met klantgegevens
+*.csv
+*.xlsx
+
+# Build en afhankelijkheden
+node_modules/
+dist/
+*.mcpb
+*.zip
+
+.DS_Store
+Thumbs.db

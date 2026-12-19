@@ -1,0 +1,23 @@
+{
+  "name": "legalsense-mcp",
+  "displayName": "LegalSense",
+  "version": "0.6.0",
+  "description": "Alleen-lezen koppeling met LegalSense (cliënten, dossiers, contacten, nieuwe-klantenlijst). Logt in met je eigen LegalSense-account. Instellen: draai eenmalig LegalSense-instellen.cmd.",
+  "author": {
+    "name": "Active CRM"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "legalsense",
+    "crm",
+    "advocatuur"
+  ],
+  "mcpServers": {
+    "legalsense": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/index.js"
+      ]
+    }
+  }
+}
