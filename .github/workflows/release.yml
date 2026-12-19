@@ -1,0 +1,31 @@
+# Maakt automatisch een GitHub-release zodra er een versietag (bijv. v0.6.0) wordt gepusht.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zips bouwen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          zip -r "legalsense-plugin-$VERSION.zip" README.md .claude-plugin azure instellen server
+          (cd instellen && zip ../LegalSense-instellen.zip LegalSense-instellen.cmd LegalSense-instellen.ps1)
+
+      - name: Release aanmaken
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "legalsense-plugin-$VERSION.zip" LegalSense-instellen.zip \
+            --title "LegalSense MCP $VERSION" \
+            --notes "Upload \`legalsense-plugin-$VERSION.zip\` in Claude via Plugins → Add → Upload plugin (niet uitpakken). Draai eerst eenmalig \`LegalSense-instellen.cmd\` uit \`LegalSense-instellen.zip\`. Zie de README voor de volledige installatie."
