@@ -1,0 +1,11 @@
+{
+  "name": "legalsense-mcp-server",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "LegalSense MCP (alleen lezen), gehoste variant met PostgreSQL-cache",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}
