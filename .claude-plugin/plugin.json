@@ -1,7 +1,7 @@
 {
   "name": "legalsense-mcp",
   "displayName": "LegalSense",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Alleen-lezen koppeling met LegalSense (cliënten, dossiers, contacten, nieuwe-klantenlijst). Logt in met je eigen LegalSense-account. Instellen: draai eenmalig LegalSense-instellen.cmd.",
   "author": {
     "name": "Active CRM"

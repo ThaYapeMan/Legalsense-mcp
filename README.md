@@ -1,15 +1,15 @@
 # LegalSense MCP-server (alleen lezen)
 
-Met deze koppeling kunnen Claude en Microsoft Copilot gegevens opzoeken in **LegalSense Online** (API v3): clients, dossiers, contacten en hoe die met elkaar samenhangen. Je stelt je vraag in gewone taal, bijvoorbeeld:
+Met deze koppeling kunnen AI-assistenten, zoals Microsoft Copilot, gegevens opzoeken in **LegalSense Online** (API v3): clients, dossiers, contacten en hoe die met elkaar samenhangen. Je stelt je vraag in gewone taal, bijvoorbeeld:
 
 - "Welke klanten zijn echt nieuw in 2026? Sla mediation-dossiers over."
 - "Sinds wanneer is Jan de Vries klant bij ons?"
 - "Geef alle contactpersonen met e-mailadres van client C1234."
 - "Welke dossiers lopen er voor Bakkerij Jansen?"
 
-**Iedereen werkt met zijn eigen LegalSense-account.** Claude of Copilot ziet dus precies wat jij in LegalSense mag zien. De koppeling vraagt gegevens alleen op en kan in LegalSense niets aanmaken, wijzigen of verwijderen.
+**Iedereen werkt met zijn eigen LegalSense-account.** De assistent ziet dus precies wat jij in LegalSense mag zien. De koppeling vraagt gegevens alleen op en kan in LegalSense niets aanmaken, wijzigen of verwijderen.
 
-Versie 0.6.0, geleverd door Active CRM. Dit is geen officieel product van LegalSense.
+Versie 0.7.0, geleverd door Active CRM. Dit is geen officieel product van LegalSense.
 
 ---
 
@@ -22,15 +22,15 @@ Volgens de API-documentatie van LegalSense heeft de koppeling twee dingen nodig:
 
 | Gebruik | Welk LegalSense-account |
 |---|---|
-| Claude Desktop | Je eigen account, ingevuld in de extensie |
+| Desktop-app op je eigen computer | Je eigen account, ingevuld in de extensie |
 | Copilot of gehoste server, per gebruiker (aanbevolen) | Elke medewerker koppelt eenmalig zijn eigen account via een koppelpagina |
 | Gehoste server, gedeeld | Eén serviceaccount voor iedereen (alleen als het echt nodig is) |
 
 > **Testen voordat je ermee gaat werken:** de documentatie zegt dat je bij de gegevens komt via een account op die installatie. Er staat niet letterlijk dat afgeschermde dossiers (toegangstype, chinese wall) via de API verborgen blijven. Test dat met twee accounts die verschillende rechten hebben, voordat je erop vertrouwt.
 
-## 2. Claude Desktop
+## 2. Desktop-app
 
-1. Download `legalsense-mcp-0.6.0.mcpb` en dubbelklik erop, of sleep het naar **Instellingen → Extensies**. Klik op **Installeren**.
+1. Download `legalsense-mcp-0.7.0.mcpb` en dubbelklik erop, of sleep het naar **Instellingen → Extensies**. Klik op **Installeren**.
 2. Vul in:
    - **LegalSense-omgeving**: het eerste deel van je LegalSense-adres, bijv. `ambit` voor `https://ambit.legalsense.nl`
    - **API client identifier** en **API client token** (krijg je van de beheerder)
@@ -38,27 +38,37 @@ Volgens de API-documentatie van LegalSense heeft de koppeling twee dingen nodig:
    - **2FA-geheim**: alleen als je account tweestapsverificatie heeft (zie hieronder)
 3. Zet de extensie aan, start een nieuw gesprek en vraag: *"Test de LegalSense-verbinding."* Je ziet dan als welke LegalSense-gebruiker je bent ingelogd.
 
-Claude Desktop bewaart je wachtwoord en geheimen versleuteld in Windows Credential Manager of de macOS-sleutelhanger. Als Claude de koppeling afsluit, logt de server automatisch uit bij LegalSense.
+De desktop-app bewaart je wachtwoord en geheimen versleuteld in Windows Credential Manager of de macOS-sleutelhanger. Als de app de koppeling afsluit, logt de server automatisch uit bij LegalSense.
 
 **2FA.** De koppeling logt bij elke start opnieuw in en heeft daarvoor een 2FA-code nodig. Die kan hij zelf maken met het geheim van je authenticator-app: de base32-tekst die je naast de QR-code zag toen je 2FA instelde. Heb je dat geheim niet meer, stel 2FA in LegalSense dan opnieuw in of vraag een beheerder om hulp. Bewaar het geheim alleen op je eigen computer.
 
-**Als plugin (nieuwere Claude Desktop zonder Extensies-scherm).** De plugin vraagt zelf geen instellingen; die zet je eenmalig met een instelscript.
+**Als plugin (nieuwere versie van de desktop-app zonder Extensies-scherm).** De plugin vraagt zelf geen instellingen; die zet je eenmalig met een instelscript.
 
 1. Installeer [Node.js](https://nodejs.org) (LTS). Controleer in een opdrachtprompt met `node -v`.
 2. Pak `LegalSense-instellen.zip` uit en dubbelklik op `LegalSense-instellen.cmd`. Vul in: omgeving (bijv. `ambit` voor `https://ambit.legalsense.nl`), API client identifier en token, gebruikersnaam, wachtwoord en eventueel het 2FA-geheim. Het script slaat dit op in `%USERPROFILE%\.legalsense\config.json`. Identifier, token, wachtwoord en 2FA-geheim worden versleuteld met Windows (DPAPI): alleen jouw Windows-account op deze computer kan ze lezen.
-3. Ga in Claude naar **Plugins → Add → Upload plugin** en kies `legalsense-plugin-0.6.0.zip` (niet uitpakken).
-4. Sluit Claude helemaal af (ook in het systeemvak), start opnieuw en vraag in een **Cowork**-taak: *"Test de LegalSense-verbinding."* Lokale servers van plugins draaien in Cowork en Claude Code, niet in een gewone chat.
+3. Ga in de app naar **Plugins → Add → Upload plugin** en kies `legalsense-plugin-0.7.0.zip` (niet uitpakken).
+4. Sluit de app helemaal af (ook in het systeemvak), start opnieuw en vraag in een taak: *"Test de LegalSense-verbinding."* Lokale servers van plugins draaien alleen in taken, niet in een gewone chat.
 
 Wil je iets wijzigen, draai het instelscript dan opnieuw. Op macOS of Linux kun je het bestand `~/.legalsense/config.json` zelf maken met dezelfde veldnamen zonder `_dpapi` (bijv. `"password": "..."`); zet de rechten dan op 600. Instellingen via omgevingsvariabelen gaan altijd voor het bestand.
 
-**Handmatig (Claude Code of een andere MCP-client).** Hiervoor heb je Node.js 18 of nieuwer nodig:
+**Handmatig (andere MCP-client).** Hiervoor heb je Node.js 18 of nieuwer nodig. Zet dit in de MCP-configuratie van je client:
 
-```
-claude mcp add legalsense \
-  -e LEGALSENSE_SUBDOMAIN=ambit \
-  -e LEGALSENSE_CLIENT_IDENTIFIER=<identifier> -e LEGALSENSE_CLIENT_TOKEN=<token> \
-  -e LEGALSENSE_USERNAME=<gebruikersnaam> -e LEGALSENSE_PASSWORD=<wachtwoord> \
-  -- node /pad/naar/index.js
+```json
+{
+  "mcpServers": {
+    "legalsense": {
+      "command": "node",
+      "args": ["/pad/naar/index.js"],
+      "env": {
+        "LEGALSENSE_SUBDOMAIN": "ambit",
+        "LEGALSENSE_CLIENT_IDENTIFIER": "<identifier>",
+        "LEGALSENSE_CLIENT_TOKEN": "<token>",
+        "LEGALSENSE_USERNAME": "<gebruikersnaam>",
+        "LEGALSENSE_PASSWORD": "<wachtwoord>"
+      }
+    }
+  }
+}
 ```
 
 In plaats van gebruikersnaam en wachtwoord kun je ook een bestaande sessiesleutel opgeven met `LEGALSENSE_AUTH_TOKEN`.
@@ -87,7 +97,7 @@ Draai de server op een **HTTPS-adres**, bij voorkeur Azure Container Apps in Wes
 
 ```
 # vanuit de hoofdmap van de uitgepakte zip
-docker build -f azure/Dockerfile -t legalsense-mcp:0.6.0 .
+docker build -f azure/Dockerfile -t legalsense-mcp:0.7.0 .
 ```
 
 Koppel ook hier blijvende opslag aan `/data` voor de sessiesleutels (Azure Files).
@@ -189,8 +199,8 @@ Deze modus kun je beveiligen op twee manieren:
 | `ls_get_contact` | Contact met gekoppelde personen en organisaties, clients en dossiers. |
 | `ls_contact_client_since` | Vroegste datum waarop een contact bekend is, met onderbouwing. |
 | `ls_check_new_clients` | Controleert per client of die echt nieuw is, met redenen. |
-| `ls_new_clients_mailing` | Mailinglijst van echt nieuwe klanten (met contactpersonen), met per ontvanger NIEUW / CONTROLEREN / BESTAAND / DUBBEL / MEDIATION en de reden. Mediation-dossiers worden over alle jaren herkend op label, type dossier, praktijkgebied of "mediation" in de dossiernaam; cliënten en betrokkenen daarvan vallen af. Vergelijkt ook op e-mail, KvK en naam. In Claude Desktop wordt ook een CSV-bestand gemaakt in `Documenten/LegalSense-MCP`. |
-| `ls_time_summary` | Uren, aantal tijdregels en aantal verschillende medewerkers per dossier, medewerker, client of dossier+medewerker, met filters op periode, dossier, client, medewerker en "alleen actieve dossiers". Telt in de server en stuurt alleen het resultaat terug. |
+| `ls_new_clients_mailing` | Mailinglijst van echt nieuwe klanten (met contactpersonen), met per ontvanger NIEUW / CONTROLEREN / BESTAAND / DUBBEL / MEDIATION en de reden. Mediation-dossiers worden over alle jaren herkend op label, type dossier, praktijkgebied of "mediation" in de dossiernaam; cliënten en betrokkenen daarvan vallen af. Vergelijkt ook op e-mail, KvK en naam. In de desktop-app wordt ook een CSV-bestand gemaakt in `Documenten/LegalSense-MCP`. |
+| `ls_time_summary` | Uren, gefactureerd honorarium (exclusief btw en kantoorkosten), aantal tijdregels en aantal verschillende medewerkers per dossier, medewerker, client of dossier+medewerker, met filters op periode, dossier, client, medewerker en "alleen actieve dossiers". Met `sort: "fees"` krijg je een ranglijst op omzet. De periode gaat over de datum van het werk, niet de factuurdatum. `billable_only` laat niet-declarabele en afgeboekte uren weg (nultarief blijft meetellen); `adjust_part_time` rekent uren en honorarium per medewerker om naar voltijd. Daarvoor moet de opmerking bij de targets in LegalSense met het percentage beginnen, bijvoorbeeld "80%". Telt in de server en stuurt alleen het resultaat terug. |
 | `ls_api_get` | Vrije alleen-lezen query op elk API-endpoint (behalve inloggen en uitloggen). Met `fields` krijg je alleen de gekozen velden terug, met `count_only` alleen het aantal. |
 | `ls_cache_status` | Welke cache er gebruikt wordt en per lijst het aantal regels en wanneer die is bijgewerkt. |
 | `ls_refresh_cache` | Wist de cache van jou (geheugen en opslag). De volgende vraag haalt alles vers op. |
@@ -213,13 +223,14 @@ Bij elke markering staat de reden. Het resultaat hangt af van je rechten: wie ma
 
 - Sommige vragen kan de LegalSense API niet direct filteren, zoals "dossiers per client". De server werkt daarom met complete lijsten (clients, dossiers, contacten, tijdregels vanaf 1 januari vorig jaar, betrokkenen per dossier) en houdt die bij in een cache, per gebruiker apart.
 - **Bijwerken:** na de eerste keer haalt de server alleen nog op wat sinds de vorige keer is gewijzigd (`modified_date`), hooguit eens per minuut. Daarnaast telt hij hoeveel regels LegalSense heeft; wijkt dat af (bijv. door een verwijderd record of andere rechten), dan laadt hij de lijst opnieuw. Na 24 uur volgt altijd een volledige herlaadbeurt; oudere gegevens worden nooit gebruikt.
-- **Lokaal (Claude Desktop / plugin op Windows):** de cache staat in `%USERPROFILE%\.legalsense\cache`, versleuteld met AES-256-GCM. De sleutel staat in `cache.key.dpapi` en is beschermd met Windows DPAPI: alleen jouw Windows-account op deze computer kan hem gebruiken. Zonder Windows (macOS/Linux) blijft de cache in het geheugen en komt er niets op schijf.
+- **Gefactureerde bedragen:** bij elke tijdregel bewaart de cache ook het gefactureerde bedrag en de factuur. Bij het bijwerken haalt de server ook de tijdregels op van facturen die sinds de vorige keer zijn gewijzigd, zodat nieuwe facturen en creditnota's meetellen. Zijn dat er meer dan 100, dan laadt hij de lijst opnieuw. Mag je account geen facturen zien, dan kunnen bedragen tot de volgende volledige herlaadbeurt achterlopen; het antwoord meldt dat.
+- **Lokaal (desktop-app / plugin op Windows):** de cache staat in `%USERPROFILE%\.legalsense\cache`, versleuteld met AES-256-GCM. De sleutel staat in `cache.key.dpapi` en is beschermd met Windows DPAPI: alleen jouw Windows-account op deze computer kan hem gebruiken. Zonder Windows (macOS/Linux) blijft de cache in het geheugen en komt er niets op schijf.
 - **Gehost (Azure):** cache in PostgreSQL, zie 3a.
 - Pagina's worden parallel opgehaald (standaard 6 tegelijk, `LEGALSENSE_CONCURRENCY`).
 - Instellingen: `LEGALSENSE_CACHE` (`encrypted-file`, `postgres`, `memory`, `off`), `LEGALSENSE_CACHE_SYNC_SECONDS` (60), `LEGALSENSE_CACHE_FULL_HOURS` (24), `LEGALSENSE_LOGLINES_SINCE` (1 januari vorig jaar), `LEGALSENSE_CACHE_DIR`.
 - Cache wissen: vraag "wis de LegalSense-cache" (tool `ls_refresh_cache`), of verwijder de map `.legalsense\cache`.
-- Gegevens gaan alleen naar jullie eigen LegalSense-omgeving en, als antwoord op een vraag, naar Claude of Copilot.
-- In de gehoste variant staan op schijf alleen de versleutelde sessiesleutels; de cache staat versleuteld in PostgreSQL. Wachtwoorden worden nergens bewaard. De enige uitzondering is Claude Desktop: daar staat je wachtwoord versleuteld in de instellingen op je eigen computer.
+- Gegevens gaan alleen naar jullie eigen LegalSense-omgeving en, als antwoord op een vraag, naar de AI-assistent die je gebruikt en dus naar de leverancier daarvan.
+- In de gehoste variant staan op schijf alleen de versleutelde sessiesleutels; de cache staat versleuteld in PostgreSQL. Wachtwoorden worden nergens bewaard. De enige uitzondering is de desktop-app: daar staat je wachtwoord versleuteld in de instellingen op je eigen computer.
 
 ## 6. Problemen oplossen
 
@@ -227,7 +238,7 @@ Bij elke markering staat de reden. Het resultaat hangt af van je rechten: wie ma
 |---|---|
 | `Configuratie ontbreekt` | Vul de omgeving, de API-client identifier en het token in. |
 | `Geen LegalSense-gebruikersaccount ingesteld` | Vul je gebruikersnaam en wachtwoord in bij de extensie. |
-| `Inloggen bij LegalSense mislukt` | Gebruikersnaam, wachtwoord of 2FA-code klopt niet. Gebruik je 2FA in Claude Desktop, controleer dan het 2FA-geheim. |
+| `Inloggen bij LegalSense mislukt` | Gebruikersnaam, wachtwoord of 2FA-code klopt niet. Gebruik je 2FA in de desktop-app, controleer dan het 2FA-geheim. |
 | `LegalSense 403` | De API-client identifier of het token klopt niet, of is niet actief voor deze omgeving. |
 | `Je LegalSense-account is nog niet gekoppeld` | Vraag Copilot om de koppellink. |
 | `LegalSense accepteert de aanmelding niet meer` | Je sessie is beëindigd, bijvoorbeeld door een nieuw wachtwoord. Koppel opnieuw. |
@@ -244,5 +255,4 @@ npm install
 npm run typecheck
 npm run build        # dist/index.js: één bestand, geen node_modules nodig
 cp dist/index.js bundle/server/index.js && cp README.md bundle/
-npx @anthropic-ai/mcpb pack bundle legalsense-mcp-0.6.0.mcpb
 ```

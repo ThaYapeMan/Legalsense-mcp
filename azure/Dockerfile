@@ -1,4 +1,4 @@
-# LegalSense MCP 0.6.0 - gehoste server (Azure Container Apps / App Service)
+# LegalSense MCP 0.7.0 - gehoste server (Azure Container Apps / App Service)
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production \

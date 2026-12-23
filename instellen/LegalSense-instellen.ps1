@@ -1,4 +1,4 @@
-# LegalSense-koppeling instellen voor Claude (Windows).
+# LegalSense-koppeling instellen (Windows).
 # Slaat de instellingen op in %USERPROFILE%\.legalsense\config.json.
 # Token, wachtwoord en 2FA-geheim worden versleuteld met Windows (DPAPI):
 # alleen jouw Windows-account op deze computer kan ze weer lezen.
@@ -21,7 +21,7 @@ function LeesGeheim([string]$vraag, [bool]$verplicht = $true) {
 }
 
 Write-Host ''
-Write-Host 'LegalSense-koppeling voor Claude instellen' -ForegroundColor Cyan
+Write-Host 'LegalSense-koppeling instellen' -ForegroundColor Cyan
 Write-Host 'Wat je typt bij token, wachtwoord en 2FA-geheim blijft onzichtbaar.'
 Write-Host ''
 $cfg = [ordered]@{}
@@ -45,6 +45,6 @@ Write-Host ''
 Write-Host "Opgeslagen in $file" -ForegroundColor Green
 $node = Get-Command node -ErrorAction SilentlyContinue
 if ($node) { Write-Host "Node.js gevonden: $(& node -v)" -ForegroundColor Green }
-else { Write-Host 'Let op: Node.js is niet gevonden. Installeer de LTS-versie van https://nodejs.org en start Claude daarna opnieuw.' -ForegroundColor Yellow }
-Write-Host 'Sluit Claude helemaal af (ook in het systeemvak) en start het opnieuw.'
+else { Write-Host 'Let op: Node.js is niet gevonden. Installeer de LTS-versie van https://nodejs.org en start de app daarna opnieuw.' -ForegroundColor Yellow }
+Write-Host 'Sluit de app helemaal af (ook in het systeemvak) en start het opnieuw.'
 Read-Host 'Druk op Enter om af te sluiten' | Out-Null
