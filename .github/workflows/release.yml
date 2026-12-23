@@ -46,4 +46,4 @@ jobs:
             "legalsense-plugin-$VERSION.zip" LegalSense-instellen.zip \
             --target "$GITHUB_SHA" \
             --title "LegalSense MCP $VERSION" \
-            --notes "Upload \`legalsense-plugin-$VERSION.zip\` in Claude via Plugins → Add → Upload plugin (niet uitpakken). Draai eerst eenmalig \`LegalSense-instellen.cmd\` uit \`LegalSense-instellen.zip\`. Zie de README voor de volledige installatie."
+            --notes "Upload \`legalsense-plugin-$VERSION.zip\` in de desktop-app via Plugins → Add → Upload plugin (niet uitpakken). Draai eerst eenmalig \`LegalSense-instellen.cmd\` uit \`LegalSense-instellen.zip\`. Zie de README voor de volledige installatie."
