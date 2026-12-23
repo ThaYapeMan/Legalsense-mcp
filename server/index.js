@@ -25281,7 +25281,7 @@ function form(t, who, error2, username = "") {
   return page(
     "LegalSense koppelen",
     `<h1>LegalSense-account koppelen</h1>
-<p>Je bent aangemeld als <b>${esc2(who)}</b>. Log hieronder in met je eigen LegalSense-account. Claude gebruikt daarna jouw LegalSense-rechten.</p>
+<p>Je bent aangemeld als <b>${esc2(who)}</b>. Log hieronder in met je eigen LegalSense-account. De koppeling gebruikt daarna jouw LegalSense-rechten.</p>
 ${error2 ? `<p class="err">${esc2(error2)}</p>` : ""}
 <form method="post" autocomplete="off">
 <input type="hidden" name="t" value="${esc2(t)}">
@@ -25308,7 +25308,7 @@ async function handleLinkPage(req, res, url, store, cfg, onLinked) {
   if (req.method === "GET") {
     const t2 = url.searchParams.get("t") || "";
     const data2 = readLinkToken(store.signingKey, t2);
-    if (!data2 || used.has(data2.n)) return send(res, 400, page("Link ongeldig", `<h1>Deze link werkt niet meer</h1><p>De link is verlopen of al gebruikt. Vraag Claude om een nieuwe koppellink.</p>`));
+    if (!data2 || used.has(data2.n)) return send(res, 400, page("Link ongeldig", `<h1>Deze link werkt niet meer</h1><p>De link is verlopen of al gebruikt. Vraag je assistent om een nieuwe koppellink.</p>`));
     return send(res, 200, form(t2, data2.d));
   }
   if (req.method !== "POST") return send(res, 405, page("Niet toegestaan", "<h1>Niet toegestaan</h1>"));
@@ -25320,11 +25320,11 @@ async function handleLinkPage(req, res, url, store, cfg, onLinked) {
   }
   const t = f.get("t") || "";
   const data = readLinkToken(store.signingKey, t);
-  if (!data || used.has(data.n)) return send(res, 400, page("Link ongeldig", `<h1>Deze link werkt niet meer</h1><p>Vraag Claude om een nieuwe koppellink.</p>`));
+  if (!data || used.has(data.n)) return send(res, 400, page("Link ongeldig", `<h1>Deze link werkt niet meer</h1><p>Vraag je assistent om een nieuwe koppellink.</p>`));
   const tries = attempts.get(data.n) || 0;
   if (tries >= 5) {
     used.set(data.n, data.exp);
-    return send(res, 429, page("Te veel pogingen", `<h1>Te veel pogingen</h1><p>Vraag Claude om een nieuwe koppellink.</p>`));
+    return send(res, 429, page("Te veel pogingen", `<h1>Te veel pogingen</h1><p>Vraag je assistent om een nieuwe koppellink.</p>`));
   }
   const username = (f.get("username") || "").trim();
   const password = f.get("password") || "";
@@ -25345,7 +25345,7 @@ async function handleLinkPage(req, res, url, store, cfg, onLinked) {
   await store.set(data.u, authToken, { ls_user: username, linked_at: (/* @__PURE__ */ new Date()).toISOString(), display: data.d });
   onLinked(data.u);
   console.error(JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), audit: "account_linked", user: data.u, name: data.d, ls_user: username }));
-  return send(res, 200, page("Gekoppeld", `<h1>Gekoppeld</h1><p>Je LegalSense-account <b>${esc2(username)}</b> is gekoppeld. Je kunt dit venster sluiten en terug naar Copilot of Claude.</p>`));
+  return send(res, 200, page("Gekoppeld", `<h1>Gekoppeld</h1><p>Je LegalSense-account <b>${esc2(username)}</b> is gekoppeld. Je kunt dit venster sluiten en terug naar je assistent.</p>`));
 }
 
 // src/newclients.ts
@@ -25509,7 +25509,7 @@ import { createHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { join as join2 } from "node:path";
 import { homedir as homedir2 } from "node:os";
-var VERSION = "0.6.0";
+var VERSION = "0.7.0";
 var ctxStore = new AsyncLocalStorage();
 var ctx = () => ctxStore.getStore() ?? { cacheKey: "local", perUser: false };
 var apiCfg = null;
@@ -25843,27 +25843,70 @@ function normLogline(r) {
     matter_id: idFromUrl(r.matter),
     user_id: idFromUrl(r.user),
     user_name: r.user && typeof r.user === "object" ? r.user.display_name ?? null : null,
-    minutes: Number(r.minutes) || 0
+    minutes: Number(r.minutes) || 0,
+    // of een regel gefactureerd is blijkt uit de factuur, niet uit het bedrag: gefactureerde regels kunnen 0.00 zijn
+    invoice_id: idFromUrl(r.billed_on_invoice),
+    billed_cents: r.billed_on_invoice ? Math.round((Number(r.billed_amount) || 0) * 100) : 0,
+    billable: isBillable(r)
   };
 }
+// true, false, of null als LegalSense het niet meegeeft. De API-specificatie beschrijft is_billable als object.
+function isBillable(r) {
+  const b = r.is_billable && typeof r.is_billable === "object" ? r.is_billable.representation : r.is_billable;
+  if (typeof b === "boolean") return b;
+  return typeof r.billable_status === "string" ? !["NB", "W"].includes(r.billable_status) : null;
+}
+// velden die de API alleen op verzoek meegeeft; billed_amount is exclusief btw en kantoorkosten
+var LOGLINE_EXTRA = "billed_amount,billed_on_invoice,is_billable,billable_status";
+// v: versie van de opgeslagen regels. Verhoog die als norm() andere velden oplevert; oude caches worden dan opnieuw geladen.
 var DATASETS = {
-  clients: { path: "clients", params: () => ({ extra_fields: CLIENT_FIELDS }), norm: (r) => normClient(r), delta: true },
-  matters: { path: "matters", params: () => ({ extra_fields: MATTER_FIELDS }), norm: (r) => normMatter(r), delta: true },
-  contacts: { path: "contacts", params: () => ({ extra_fields: CONTACT_FIELDS }), norm: (r) => normContact(r), delta: true },
-  loglines: { path: "loglines", params: () => ({ date__gte: LOGLINES_SINCE }), norm: normLogline, delta: true, keep: (r) => !r.date || r.date >= LOGLINES_SINCE }
+  clients: { path: "clients", params: () => ({ extra_fields: CLIENT_FIELDS }), norm: (r) => normClient(r), v: 1, delta: true },
+  matters: { path: "matters", params: () => ({ extra_fields: MATTER_FIELDS }), norm: (r) => normMatter(r), v: 1, delta: true },
+  contacts: { path: "contacts", params: () => ({ extra_fields: CONTACT_FIELDS }), norm: (r) => normContact(r), v: 1, delta: true },
+  loglines: { path: "loglines", params: () => ({ date__gte: LOGLINES_SINCE, extra_fields: LOGLINE_EXTRA }), norm: normLogline, v: 2, delta: true, keep: (r) => !r.date || r.date >= LOGLINES_SINCE }
 };
 async function fullLoad(ds) {
   const res = await api().getAll(ds.path, ds.params());
   return res.results.map(ds.norm).filter((r) => !ds.keep || ds.keep(r));
+}
+// Factureren of crediteren hoeft modified_date van een tijdregel niet te wijzigen. Daarom haalt dit de tijdregels op van
+// facturen die sinds de vorige keer zijn gewijzigd. Geeft null terug als volledig herladen minder werk is.
+var MAX_CHANGED_INVOICES = 100;
+async function syncInvoicedLines(byId, since, seen = {}) {
+  let list;
+  try {
+    list = (await api().getAll("invoices", { status: 2, modified_date__gte: since, extra_fields: "modified_date,credited_invoice_id" })).results;
+  } catch (e) {
+    if (e instanceof LegalSenseAuthError) throw e;
+    // geen recht op facturen: uren blijven werken, bedragen lopen hooguit tot de volgende herlaadbeurt achter
+    return { seen: {}, changed: 0, error: e.message };
+  }
+  const nowSeen = {};
+  const ids = /* @__PURE__ */ new Set();
+  for (const f of list) {
+    const id = f.id ?? idFromUrl(f.url);
+    nowSeen[id] = f.modified_date ?? null;
+    if (f.modified_date && seen[id] === f.modified_date) continue;
+    ids.add(id);
+    const credited = idFromUrl(f.credited_invoice_id);
+    if (credited) ids.add(credited);
+  }
+  if (ids.size > MAX_CHANGED_INVOICES) return null;
+  const ds = DATASETS.loglines;
+  const found = (await mapLimit([...ids], api().cfg.concurrency, (id) => api().getAll(ds.path, { ...ds.params(), billed_on_invoice: id }))).flatMap((x) => x.results).map(ds.norm);
+  // eerst loskoppelen: een regel die niet terugkomt staat niet meer op die factuur (bijv. gecrediteerd)
+  for (const r of byId.values()) if (ids.has(r.invoice_id)) byId.set(r.id, { ...r, invoice_id: null, billed_cents: 0 });
+  for (const r of found) if (ids.has(r.invoice_id) && ds.keep(r)) byId.set(r.id, r);
+  return { seen: nowSeen, changed: ids.size };
 }
 async function syncDataset(name) {
   const ds = DATASETS[name];
   const scope = scopeKey();
   const now = Date.now();
   let entry = cacheStore ? await cacheStore.get(scope, name).catch(() => null) : null;
-  if (entry && (entry.v !== 1 || now - entry.fullAt > CACHE_FULL_MS)) entry = null;
+  if (entry && (entry.v !== ds.v || now - entry.fullAt > CACHE_FULL_MS)) entry = null;
   if (!entry || !ds.delta) {
-    entry = { v: 1, fullAt: now, syncedAt: now, rows: await fullLoad(ds), stats: { mode: "full" } };
+    entry = { v: ds.v, fullAt: now, syncedAt: now, rows: await fullLoad(ds), stats: { mode: "full" } };
   } else if (now - entry.syncedAt > CACHE_SYNC_MS) {
     const since = fmtApiTime(entry.syncedAt - DELTA_MARGIN_MS);
     const [delta, cnt] = await Promise.all([
@@ -25876,11 +25919,14 @@ async function syncDataset(name) {
       if (ds.keep && !ds.keep(r)) byId.delete(r.id);
       else byId.set(r.id, r);
     }
+    const invoices = name === "loglines" ? await syncInvoicedLines(byId, since, entry.invoicesSeen) : void 0;
     const rows = [...byId.values()];
-    if (typeof cnt?.count === "number" && cnt.count !== rows.length) {
-      entry = { v: 1, fullAt: now, syncedAt: now, rows: await fullLoad(ds), stats: { mode: "full (telling week af)", expected: cnt.count, had: rows.length } };
+    if (invoices === null) {
+      entry = { v: ds.v, fullAt: now, syncedAt: now, rows: await fullLoad(ds), stats: { mode: "full (veel gewijzigde facturen)" } };
+    } else if (typeof cnt?.count === "number" && cnt.count !== rows.length) {
+      entry = { v: ds.v, fullAt: now, syncedAt: now, rows: await fullLoad(ds), stats: { mode: "full (telling week af)", expected: cnt.count, had: rows.length } };
     } else {
-      entry = { v: 1, fullAt: entry.fullAt, syncedAt: now, rows, stats: { mode: "delta", changed: delta.results.length } };
+      entry = { v: ds.v, fullAt: entry.fullAt, syncedAt: now, rows, invoicesSeen: invoices?.seen, stats: { mode: "delta", changed: delta.results.length, ...invoices ? { changed_invoices: invoices.changed, invoices_error: invoices.error } : {} } };
     }
   } else {
     return entry;
@@ -25920,6 +25966,32 @@ var allMatters = () => dataset("matters");
 var CONTACT_FIELDS = "created_date,archived_date,display_name,email,details,first_name,last_name,name_prefix,is_organization,organization_name,organization_number,contacts,is_debtor,number,tags,primary_organization,softkill_status";
 var allContacts = () => dataset("contacts");
 var allLoglines = () => dataset("loglines");
+// Het deeltijdpercentage staat in LegalSense alleen als tekst vooraan in de opmerking bij een target ("80% ...").
+// De API geeft opmerkingen niet in een lijst, dus elke target wordt apart gelezen. Alleen het percentage wordt bewaard.
+var parsePartTime = (comments) => {
+  const m = String(comments ?? "").match(/^\s*(\d{1,3}(?:[.,]\d+)?)\s*%/);
+  const pct = m ? Number(m[1].replace(",", ".")) : 0;
+  return pct > 0 && pct <= 120 ? pct / 100 : null;
+};
+var partTimeTargets = () => smallCached("parttime", CACHE_NAMES_MS, async () => {
+  const list = (await api().getAll("targets", { extra_fields: "user,begin_date,end_date" })).results.map((t) => ({ id: t.id ?? idFromUrl(t.url), user_id: idFromUrl(t.user), begin: day(t.begin_date), end: day(t.end_date) })).filter((t) => t.begin && t.end && t.end >= LOGLINES_SINCE);
+  return mapLimit(list, api().cfg.concurrency, async ({ id, ...t }) => ({ ...t, factor: parsePartTime((await api().get(`targets/${id}`)).comments) }));
+});
+// gemiddelde per medewerker over de periode, gewogen naar het aantal dagen van elke target
+function partTimeFactors(targets, from, to) {
+  const sums = /* @__PURE__ */ new Map();
+  for (const t of targets) {
+    if (!t.factor) continue;
+    const begin = t.begin > from ? t.begin : from, end = t.end < to ? t.end : to;
+    const days = Math.round((Date.parse(end) - Date.parse(begin)) / 864e5) + 1;
+    if (days < 1) continue;
+    const x = sums.get(t.user_id) ?? { days: 0, sum: 0 };
+    x.days += days;
+    x.sum += days * t.factor;
+    sums.set(t.user_id, x);
+  }
+  return new Map([...sums].map(([id, x]) => [id, x.sum / x.days]));
+}
 var linksMemo = /* @__PURE__ */ new WeakMap();
 var allContactLinks = async () => {
   const contacts = await allContacts();
@@ -25979,7 +26051,7 @@ async function getContact(id) {
 async function cacheStatus() {
   const scope = scopeKey();
   const out = {};
-  for (const name of [...Object.keys(DATASETS), "mattercontacts", "names:mattertypes", "names:practiceareas", "names:matterstatuses"]) {
+  for (const name of [...Object.keys(DATASETS), "mattercontacts", "parttime", "names:mattertypes", "names:practiceareas", "names:matterstatuses"]) {
     const h = hot.get(`${scope}|${name}`);
     const e = h?.entry ?? (cacheStore ? await cacheStore.get(scope, name).catch(() => null) : null);
     if (!e) {
@@ -26376,7 +26448,7 @@ function buildServer(link) {
     "ls_new_clients_mailing",
     {
       title: "Mailinglijst echt nieuwe klanten",
-      description: "Maakt de mailinglijst van echt nieuwe klanten in een periode: clients aangemaakt in de periode (zonder clients met dossiers met de opgegeven tags, bijv. Mediation), met per organisatie de contactpersonen. Elke ontvanger krijgt een status: NIEUW, CONTROLEREN (signalen zoals contact bestond al of naam lijkt op een oude klant), BESTAAND (hoort bij een cli\xEBnt van v\xF3\xF3r de periode: zelfde contact, contactpersoon, e-mailadres of KvK-nummer) of DUBBEL (e-mailadres al eerder in de lijst). In LegalSense krijgen bestaande klanten met een nieuw clientrecord vaak een nieuw, dubbel contact; daarom wordt ook op e-mail, KvK en naam vergeleken. Lokaal (Claude Desktop) wordt ook een CSV-bestand geschreven.",
+      description: "Maakt de mailinglijst van echt nieuwe klanten in een periode: clients aangemaakt in de periode (zonder clients met dossiers met de opgegeven tags, bijv. Mediation), met per organisatie de contactpersonen. Elke ontvanger krijgt een status: NIEUW, CONTROLEREN (signalen zoals contact bestond al of naam lijkt op een oude klant), BESTAAND (hoort bij een cli\xEBnt van v\xF3\xF3r de periode: zelfde contact, contactpersoon, e-mailadres of KvK-nummer) of DUBBEL (e-mailadres al eerder in de lijst). In LegalSense krijgen bestaande klanten met een nieuw clientrecord vaak een nieuw, dubbel contact; daarom wordt ook op e-mail, KvK en naam vergeleken. Lokaal (de desktop-app) wordt ook een CSV-bestand geschreven.",
       inputSchema: {
         from: dateArg.default("2026-01-01"),
         to: dateArg.optional().describe("Standaard vandaag"),
@@ -26470,8 +26542,8 @@ function buildServer(link) {
   server.registerTool(
     "ls_time_summary",
     {
-      title: "Uren en medewerkers per dossier, medewerker of client",
-      description: "Telt geschreven tijd (tijdregels) op in de server en geeft alleen het resultaat terug: per dossier, per medewerker, per client of per dossier en medewerker. Geeft per groep minuten, uren, aantal tijdregels en aantal verschillende medewerkers. Filters: periode, dossier, client, medewerker, alleen actieve dossiers. Snel dankzij de cache van tijdregels (vanaf " + LOGLINES_SINCE + "); oudere periodes worden direct bij LegalSense opgevraagd. Let op: LegalSense geeft via de API niet aan wie advocaat is; 'medewerkers' zijn alle mensen die tijd schreven.",
+      title: "Uren en gefactureerd honorarium per dossier, medewerker of client",
+      description: "Telt geschreven tijd (tijdregels) op in de server en geeft alleen het resultaat terug: per dossier, per medewerker, per client of per dossier en medewerker. Geeft per groep minuten, uren, aantal tijdregels, aantal verschillende medewerkers, gefactureerd honorarium (invoiced_fees, exclusief btw en kantoorkosten) en gefactureerde uren. Voor een ranglijst op omzet: sort=fees. De periode gaat over de datum van het werk, niet de factuurdatum. Filters: periode, dossier, client, medewerker, alleen actieve dossiers, alleen declarabel (billable_only). Met adjust_part_time worden uren per medewerker omgerekend naar voltijd. Snel dankzij de cache van tijdregels (vanaf " + LOGLINES_SINCE + "); oudere periodes worden direct bij LegalSense opgevraagd. Let op: LegalSense geeft via de API niet aan wie advocaat is; 'medewerkers' zijn alle mensen die tijd schreven.",
       inputSchema: {
         from: dateArg.optional().describe("Datum tijdregel op of na (standaard 1 januari dit jaar)"),
         to: dateArg.optional().describe("Datum tijdregel op of voor (standaard vandaag)"),
@@ -26480,22 +26552,31 @@ function buildServer(link) {
         client_id: external_exports.number().int().optional(),
         user_id: external_exports.number().int().optional(),
         only_active_matters: external_exports.boolean().default(false).describe("Alleen dossiers met status Actief en niet gearchiveerd"),
-        sort: external_exports.enum(["users", "hours", "entries"]).default("hours").describe("Sorteren op aantal medewerkers, uren of tijdregels"),
+        billable_only: external_exports.boolean().default(false).describe("Niet-declarabele en afgeboekte tijdregels weglaten; nultarief telt in LegalSense als declarabel en blijft dus meetellen"),
+        adjust_part_time: external_exports.boolean().default(false).describe("Alleen bij group_by user: ook uren en honorarium omgerekend naar voltijd (gedeeld door het deeltijdpercentage in de opmerking bij de targets in LegalSense), en daarop sorteren"),
+        sort: external_exports.enum(["users", "hours", "entries", "fees"]).default("hours").describe("Sorteren op aantal medewerkers, uren, tijdregels of gefactureerd honorarium"),
         top: external_exports.number().int().min(1).max(5e3).default(25),
-        include_users: external_exports.boolean().default(true).describe("Bij group_by matter of client: de medewerkers met hun uren meegeven")
+        include_users: external_exports.boolean().default(true).describe("Bij group_by matter of client: de medewerkers met hun uren en gefactureerd honorarium meegeven")
       },
       annotations: READ_ONLY
     },
     wrap(async (a) => {
       const from = a.from ?? `${(/* @__PURE__ */ new Date()).getFullYear()}-01-01`;
       const to = a.to ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      if (a.adjust_part_time && a.group_by !== "user") throw new Error("adjust_part_time werkt alleen met group_by 'user'.");
+      if (a.adjust_part_time && from < LOGLINES_SINCE) throw new Error(`adjust_part_time werkt alleen voor periodes vanaf ${LOGLINES_SINCE}.`);
       let lines;
       let source;
+      let feesLoadedAt = null;
+      let feesWarning = null;
       if (from >= LOGLINES_SINCE) {
         lines = await allLoglines();
         source = `cache (${cacheMode})`;
+        const e = hot.get(`${scopeKey()}|loglines`)?.entry;
+        if (e) feesLoadedAt = new Date(e.fullAt).toISOString();
+        if (e?.stats?.invoices_error) feesWarning = "Gewijzigde facturen konden niet worden opgevraagd; bedragen kunnen achterlopen sinds fees_full_load_at.";
       } else {
-        lines = (await api().getAll("loglines", { date__gte: from, date__lte: to, matter: a.matter_id, user: a.user_id })).results.map(normLogline);
+        lines = (await api().getAll("loglines", { date__gte: from, date__lte: to, matter: a.matter_id, user: a.user_id, extra_fields: LOGLINE_EXTRA })).results.map(normLogline);
         source = "direct uit LegalSense";
       }
       const needMatters = a.client_id || a.only_active_matters || a.group_by === "client" || a.group_by === "matter" || a.group_by === "matter_user";
@@ -26510,17 +26591,23 @@ function buildServer(link) {
       const clientNames = a.group_by === "client" ? new Map((await allClients()).map((c) => [c.id, c.name])) : null;
       const groups = /* @__PURE__ */ new Map();
       let total = 0;
+      let totalFees = 0;
+      let unknownBillable = 0;
       for (const l of lines) {
         if (!l.date || l.date < from || l.date > to) continue;
         if (a.matter_id && l.matter_id !== a.matter_id) continue;
         if (a.user_id && l.user_id !== a.user_id) continue;
+        if (a.billable_only) {
+          if (l.billable === null) unknownBillable++;
+          if (l.billable !== true) continue;
+        }
         const m = matterById.get(l.matter_id);
         if (a.client_id && m?.client_id !== a.client_id) continue;
         if (activeStatus && (!m || m.archived_date || !activeStatus.has(m.matter_status_id))) continue;
         const key = a.group_by === "user" ? `u${l.user_id}` : a.group_by === "client" ? `c${m?.client_id ?? "?"}` : a.group_by === "matter_user" ? `m${l.matter_id}u${l.user_id}` : `m${l.matter_id}`;
         let g = groups.get(key);
         if (!g) {
-          g = { minutes: 0, entries: 0, users: /* @__PURE__ */ new Map() };
+          g = { minutes: 0, entries: 0, fee_cents: 0, invoiced_minutes: 0, users: /* @__PURE__ */ new Map() };
           if (a.group_by === "user") Object.assign(g, { user_id: l.user_id, user: l.user_name });
           else if (a.group_by === "client") Object.assign(g, { client_id: m?.client_id ?? null, client: clientNames.get(m?.client_id) ?? null });
           else Object.assign(g, { matter_id: l.matter_id, matter_number: m?.number ?? null, matter: m?.name ?? null, client_id: m?.client_id ?? null, ...a.group_by === "matter_user" ? { user_id: l.user_id, user: l.user_name } : {} });
@@ -26529,25 +26616,44 @@ function buildServer(link) {
         g.minutes += l.minutes;
         g.entries++;
         total += l.minutes;
-        const u = g.users.get(l.user_id) ?? { user_id: l.user_id, user: l.user_name, minutes: 0 };
+        g.fee_cents += l.billed_cents;
+        totalFees += l.billed_cents;
+        if (l.invoice_id) g.invoiced_minutes += l.minutes;
+        const u = g.users.get(l.user_id) ?? { user_id: l.user_id, user: l.user_name, minutes: 0, fee_cents: 0 };
         u.minutes += l.minutes;
+        u.fee_cents += l.billed_cents;
         g.users.set(l.user_id, u);
       }
+      const factors = a.adjust_part_time ? partTimeFactors(await partTimeTargets(), from, to) : null;
       const rows = [...groups.values()].map((g) => {
-        const { users, ...rest } = g;
-        const out = { ...rest, hours: Math.round(g.minutes / 6) / 10, distinct_users: users.size };
+        const { users, fee_cents, invoiced_minutes, ...rest } = g;
+        const out = { ...rest, hours: Math.round(g.minutes / 6) / 10, invoiced_fees: fee_cents / 100, invoiced_hours: Math.round(invoiced_minutes / 6) / 10, distinct_users: users.size };
         if (a.include_users && (a.group_by === "matter" || a.group_by === "client"))
-          out.users = [...users.values()].sort((x, y) => y.minutes - x.minutes).map((u) => ({ user_id: u.user_id, user: u.user, hours: Math.round(u.minutes / 6) / 10 }));
+          out.users = [...users.values()].sort((x, y) => y.minutes - x.minutes).map((u) => ({ user_id: u.user_id, user: u.user, hours: Math.round(u.minutes / 6) / 10, invoiced_fees: u.fee_cents / 100 }));
+        if (factors) {
+          // zonder percentage geen omrekening: niet stilzwijgend als voltijd tellen
+          const f = factors.get(g.user_id) ?? null;
+          Object.assign(out, { part_time_factor: f === null ? null : Math.round(f * 1e3) / 1e3, full_time_hours: f ? Math.round(g.minutes / 6 / f) / 10 : null, full_time_invoiced_fees: f ? Math.round(fee_cents / f) / 100 : null });
+        }
         return out;
       });
-      const by = a.sort === "users" ? (r) => r.distinct_users * 1e9 + r.minutes : a.sort === "entries" ? (r) => r.entries : (r) => r.minutes;
-      rows.sort((x, y) => by(y) - by(x));
+      const by = factors && a.sort === "hours" ? (r) => r.full_time_hours ?? -Infinity : factors && a.sort === "fees" ? (r) => r.full_time_invoiced_fees ?? -Infinity : a.sort === "users" ? (r) => r.distinct_users * 1e9 + r.minutes : a.sort === "entries" ? (r) => r.entries : a.sort === "fees" ? (r) => r.invoiced_fees : (r) => r.minutes;
+      rows.sort((x, y) => {
+        const p = by(x), q = by(y);
+        return p === q ? 0 : q > p ? 1 : -1;
+      });
       return {
         period: { from, to },
         source,
         group_by: a.group_by,
         groups: rows.length,
         total_hours: Math.round(total / 6) / 10,
+        total_invoiced_fees: totalFees / 100,
+        fees_note: "Honorarium op facturen, exclusief btw en kantoorkosten, op datum van het werk. Nog niet gefactureerd werk telt niet mee.",
+        fees_full_load_at: feesLoadedAt,
+        ...feesWarning ? { fees_warning: feesWarning } : {},
+        ...a.billable_only ? { billable_only: true, entries_with_unknown_billable: unknownBillable } : {},
+        ...factors ? { part_time_note: "Omgerekend met het percentage vooraan in de opmerking bij de targets van de medewerker, gemiddeld over de periode. Zonder percentage is er geen omrekening (null, onderaan). Verlof, ziekte en in- of uitdiensttreding tijdens de periode zijn niet verwerkt.", users_without_factor: rows.filter((r) => r.part_time_factor === null).length } : {},
         returned: Math.min(rows.length, a.top),
         rows: rows.slice(0, a.top)
       };

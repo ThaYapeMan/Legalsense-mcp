@@ -1,4 +1,4 @@
--- LegalSense MCP 0.6.0: cache-tabel voor Azure Database for PostgreSQL (Flexible Server).
+-- LegalSense MCP 0.7.0: cache-tabel voor Azure Database for PostgreSQL (Flexible Server).
 -- Draai dit als beheerder. Daarna draait de app als rol "legalsense_app",
 -- en zet je LEGALSENSE_CACHE_PG_INIT=false.
 --
